@@ -1,0 +1,121 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ── Core Models ───────────────────────────────────────────────────────────────
+
+model Organization {
+  id         String           @id @default(uuid())
+  name       String
+  slug       String           @unique
+  createdAt  DateTime         @default(now())
+  updatedAt  DateTime         @updatedAt
+  isDeleted  Boolean          @default(false)
+  articles   Article[]
+  categories Category[]
+  users      User[]
+  tags       Tag[]
+  searchLogs SearchLog[]
+}
+
+model User {
+  id              String           @id @default(uuid())
+  email           String           @unique
+  password        String
+  firstName       String
+  lastName        String
+  role            String           @default("USER")
+  status          String           @default("ACTIVE")
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+  isDeleted       Boolean          @default(false)
+  organizationId  String
+  articles        Article[]
+  articleVersions ArticleVersion[]
+  organization    Organization     @relation(fields: [organizationId], references: [id])
+
+  @@index([organizationId, status])
+}
+
+model Category {
+  id             String       @id @default(uuid())
+  name           String
+  description    String?
+  icon           String?
+  status         String       @default("ACTIVE")
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  isDeleted      Boolean      @default(false)
+  organizationId String
+  articles       Article[]
+  organization   Organization @relation(fields: [organizationId], references: [id])
+
+  @@index([organizationId, isDeleted])
+}
+
+model Article {
+  id             String           @id @default(uuid())
+  title          String
+  content        String
+  status         String           @default("PUBLISHED")
+  views          Int              @default(0)
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+  isDeleted      Boolean          @default(false)
+  authorId       String
+  categoryId     String
+  organizationId String
+  author         User             @relation(fields: [authorId], references: [id])
+  category       Category         @relation(fields: [categoryId], references: [id])
+  organization   Organization     @relation(fields: [organizationId], references: [id])
+  versions       ArticleVersion[]
+  tags           Tag[]
+
+  @@index([organizationId, isDeleted, updatedAt])
+  @@index([organizationId, categoryId])
+}
+
+// ── SaaS Extension Models ─────────────────────────────────────────────────────
+
+model Tag {
+  id             String       @id @default(uuid())
+  name           String
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  articles       Article[]
+
+  @@unique([name, organizationId])
+  @@index([organizationId])
+}
+
+model ArticleVersion {
+  id        String   @id @default(uuid())
+  articleId String
+  title     String
+  content   String
+  editedBy  String
+  version   Int
+  changeNote String?
+  createdAt DateTime @default(now())
+  article   Article  @relation(fields: [articleId], references: [id], onDelete: Cascade)
+  editor    User     @relation(fields: [editedBy], references: [id])
+
+  @@index([articleId, version])
+}
+
+model SearchLog {
+  id             String   @id @default(uuid())
+  query          String
+  resultsCount   Int      @default(0)
+  userId         String?
+  organizationId String
+  createdAt      DateTime @default(now())
+  organization   Organization @relation(fields: [organizationId], references: [id])
+
+  @@index([organizationId, createdAt])
+}
